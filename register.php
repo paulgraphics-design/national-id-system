@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__.'/includes/functions.php';
+require_once__DIR__ . '/supabase.php';
 if ($_SERVER['REQUEST_METHOD']==='POST') {
  csrf_check();
  $fields=['full_name','date_of_birth','gender','place_of_birth','nationality','residential_address','district','phone'];
@@ -31,7 +32,17 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
   $id=(int)$pdo->lastInsertId();
   $pdo->prepare('INSERT INTO photos(application_id,stored_name,mime_type,byte_size,width,height) VALUES(?,?,?,?,?,?)')->execute([$id,$stored,image_type_to_mime($img[2]),$photo['size'],$img[0],$img[1]]);
   $pdo->prepare("INSERT INTO status_history(application_id,old_status,new_status,message) VALUES(?,NULL,'pending','Your pre-registration was received and is waiting for review.')")->execute([$id]);
-  $pdo->commit(); $_SESSION['receipt']=['reference'=>$ref,'queue'=>$queue,'code'=>$code,'name'=>$v['full_name'],'date'=>date('Y-m-d H:i:s')]; redirect('receipt.php');
+  $pdo->commit();
+  saveToSupabase([
+  'reference_number' => $ref,
+  'queue_number' => $queue,
+  'full_name' => $v['full_name'] ?? null,
+  'date_of_birth' => $v['date_of_birth'] ?? null,
+  'gender' => $v['gender'] ?? null,
+  'place_of_birth' => $v['place_of_birth'] ?? null,
+  'email' => $v['email'] ?? null,
+  'status' => 'Pending'
+]); $_SESSION['receipt']=['reference'=>$ref,'queue'=>$queue,'code'=>$code,'name'=>$v['full_name'],'date'=>date('Y-m-d H:i:s')]; redirect('receipt.php');
  }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();@unlink($target);error_log((string)$e);flash('error','We could not save your application. Please try again later.');redirect('register.php');}
 }
 $pageTitle='New pre-registration';require __DIR__.'/includes/header.php';
