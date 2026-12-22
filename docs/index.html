@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>National ID Pre-registration</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; }
+    body { margin: 0; background: #f4f6f8; color: #17212b; }
+    main { width: min(760px, calc(100% - 32px)); margin: 40px auto; }
+    .card { background: #fff; border-radius: 14px; padding: 28px; box-shadow: 0 8px 30px rgba(23,33,43,.08); }
+    h1 { margin-top: 0; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    label { display: grid; gap: 6px; font-weight: 600; }
+    input, select, button { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #bcc5cf; border-radius: 8px; font: inherit; }
+    button { border: 0; background: #1261a0; color: #fff; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .full { grid-column: 1 / -1; }
+    #status { min-height: 24px; margin: 16px 0 0; }
+    .success { color: #157347; }
+    .error { color: #b42318; }
+    .note { color: #52606d; line-height: 1.5; }
+    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } .full { grid-column: auto; } }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>National ID Pre-registration</h1>
+      <p class="note">Submit a preliminary registration to the connected Supabase database. This is an independent service and does not submit an application to NIRA.</p>
+      <form id="registration-form">
+        <div class="grid">
+          <label class="full">Full name *
+            <input name="full_name" required maxlength="180" autocomplete="name">
+          </label>
+          <label>Date of birth *
+            <input name="date_of_birth" type="date" required>
+          </label>
+          <label>Gender *
+            <select name="gender" required>
+              <option value="">Choose</option>
+              <option value="female">Female</option>
+              <option value="male">Male</option>
+              <option value="other">Other</option>
+              <option value="prefer_not_to_say">Prefer not to say</option>
+            </select>
+          </label>
+          <label class="full">Place of birth *
+            <input name="place_of_birth" required maxlength="180">
+          </label>
+          <label class="full">Email
+            <input name="email" type="email" maxlength="190" autocomplete="email">
+          </label>
+          <button class="full" type="submit">Submit registration</button>
+        </div>
+      </form>
+      <p id="status" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="./app.js"></script>
+</body>
+</html>
