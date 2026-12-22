@@ -34,22 +34,16 @@
             <input name="full_name" required maxlength="180" autocomplete="name">
           </label>
           <label>Date of birth *
-            <input name="date_of_birth" type="date" required>
+            <input name="dob" type="date" required>
           </label>
-          <label>Gender *
-            <select name="gender" required>
-              <option value="">Choose</option>
-              <option value="female">Female</option>
-              <option value="male">Male</option>
-              <option value="other">Other</option>
-              <option value="prefer_not_to_say">Prefer not to say</option>
-            </select>
+          <label>National ID number *
+            <input name="nin" required maxlength="14" autocomplete="off">
           </label>
-          <label class="full">Place of birth *
-            <input name="place_of_birth" required maxlength="180">
+          <label>Phone number *
+            <input name="phone" type="tel" required maxlength="40" autocomplete="tel">
           </label>
-          <label class="full">Email
-            <input name="email" type="email" maxlength="190" autocomplete="email">
+          <label>District *
+            <input name="district" required maxlength="120">
           </label>
           <button class="full" type="submit">Submit registration</button>
         </div>

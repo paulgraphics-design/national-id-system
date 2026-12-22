@@ -4,11 +4,6 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const form = document.querySelector("#registration-form");
 const status = document.querySelector("#status");
 
-function createReference() {
-  const random = crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase();
-  return `APP-${new Date().getFullYear()}-${random.padStart(6, "0").slice(-6)}`;
-}
-
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const submitButton = form.querySelector('button[type="submit"]');
@@ -18,14 +13,11 @@ form.addEventListener("submit", async (event) => {
 
   const values = Object.fromEntries(new FormData(form));
   const payload = {
-    reference_number: createReference(),
-    queue_number: Date.now(),
     full_name: values.full_name.trim(),
-    date_of_birth: values.date_of_birth,
-    gender: values.gender,
-    place_of_birth: values.place_of_birth.trim(),
-    email: values.email.trim() || null,
-    status: "Pending"
+    nin: values.nin.trim(),
+    dob: values.dob,
+    phone: values.phone.trim(),
+    district: values.district.trim()
   };
 
   try {
@@ -46,7 +38,7 @@ form.addEventListener("submit", async (event) => {
     }
 
     status.className = "success";
-    status.textContent = `Registration submitted. Reference: ${payload.reference_number}`;
+    status.textContent = "Registration submitted successfully.";
     form.reset();
   } catch (error) {
     status.className = "error";
