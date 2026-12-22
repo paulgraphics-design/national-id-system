@@ -14,6 +14,8 @@ const takePhotoButton = document.querySelector("#take-photo");
 const uploadPhotoButton = document.querySelector("#upload-photo");
 const capturePhotoButton = document.querySelector("#capture-photo");
 const submitButton = form.querySelector('button[type="submit"]');
+const trackingForm = document.querySelector("#tracking-form");
+const trackingResult = document.querySelector("#tracking-result");
 
 let cameraStream = null;
 let acceptedPhoto = null;
@@ -219,6 +221,77 @@ async function insertRegistration(payload) {
   }
 }
 
+function formatRegisteredDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+}
+
+function statusDetails(status) {
+  const normalized = status.trim().toUpperCase();
+  if (normalized === "PENDING") {
+    return { className: "status-pending", message: "Your registration is Pending - waiting for review" };
+  }
+  if (normalized === "PROCESSING") {
+    return { className: "status-processing", message: "Your registration is Processing - your details are being verified" };
+  }
+  if (normalized === "APPROVED" || normalized === "READY FOR COLLECTION") {
+    return { className: "status-approved", message: "Your NIN is Approved - ready for collection" };
+  }
+  return { className: "status-processing", message: normalized };
+}
+
+trackingForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const trackingCode = document.querySelector("#tracking-code").value.trim();
+  const checkButton = trackingForm.querySelector('button[type="submit"]');
+  trackingResult.hidden = false;
+  trackingResult.className = "track-result";
+  trackingResult.textContent = "Checking...";
+  checkButton.disabled = true;
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/rest/v1/registrations?select=surname,other_names,tracking_code,created_at,status&tracking_code=eq.${encodeURIComponent(trackingCode)}&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`
+        }
+      }
+    );
+    if (!response.ok) throw new Error(`Lookup failed (${response.status})`);
+    const registrations = await response.json();
+    if (!registrations.length) {
+      trackingResult.className = "track-result error";
+      trackingResult.textContent = "Tracking code not found - check the code and try again";
+      return;
+    }
+
+    const registration = registrations[0];
+    const details = statusDetails(registration.status || "PENDING");
+    trackingResult.innerHTML = `
+      <dl class="track-details">
+        <div><dt>Name</dt><dd>${escapeHtml(`${registration.surname} ${registration.other_names}`)}</dd></div>
+        <div><dt>Tracking Code</dt><dd>${escapeHtml(registration.tracking_code)}</dd></div>
+        <div><dt>Date Registered</dt><dd>${escapeHtml(formatRegisteredDate(registration.created_at))}</dd></div>
+        <div><dt>Current Status</dt><dd><span class="current-status ${details.className}">${escapeHtml(details.message)}</span></dd></div>
+      </dl>
+    `;
+  } catch (error) {
+    trackingResult.className = "track-result error";
+    trackingResult.textContent = `Unable to check status: ${error.message}`;
+  } finally {
+    checkButton.disabled = false;
+  }
+});
+
+function escapeHtml(value) {
+  const element = document.createElement("div");
+  element.textContent = String(value);
+  return element.innerHTML;
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!form.reportValidity()) return;
@@ -246,7 +319,7 @@ form.addEventListener("submit", async (event) => {
       district: values.district.trim(),
       photo_url: uploaded.url,
       tracking_code: trackingCode,
-      status: "Pending"
+      status: "PENDING"
     });
     showStatus(`Registration successful! Your Tracking Code is: ${trackingCode} - Save this code to track your registration`, "success");
     form.reset();
