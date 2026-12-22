@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>National ID Pre-registration</title>
+  <title>National ID Registration</title>
   <style>
     :root { color-scheme: light; font-family: Arial, sans-serif; }
     body { margin: 0; background: #f4f6f8; color: #17212b; }
@@ -14,43 +14,76 @@
     label { display: grid; gap: 6px; font-weight: 600; }
     input, select, button { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #bcc5cf; border-radius: 8px; font: inherit; }
     button { border: 0; background: #1261a0; color: #fff; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #fff; color: #1261a0; border: 1px solid #1261a0; }
     button:disabled { opacity: .65; cursor: wait; }
     .full { grid-column: 1 / -1; }
     #status { min-height: 24px; margin: 16px 0 0; }
     .success { color: #157347; }
     .error { color: #b42318; }
     .note { color: #52606d; line-height: 1.5; }
-    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } .full { grid-column: auto; } }
+    .photo-section { padding: 18px; border: 1px solid #d5dce4; border-radius: 10px; }
+    .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    #camera { width: 100%; max-height: 420px; background: #111; border-radius: 10px; object-fit: cover; }
+    #photo-preview { display: block; width: 100%; max-height: 420px; margin-top: 12px; border-radius: 10px; object-fit: contain; background: #eef2f5; }
+    #photo-preview[hidden], #camera[hidden], #capture-photo[hidden] { display: none; }
+    @media (max-width: 620px) {
+      .grid, .photo-actions { grid-template-columns: 1fr; }
+      .full { grid-column: auto; }
+    }
   </style>
 </head>
 <body>
   <main>
     <section class="card">
-      <h1>National ID Pre-registration</h1>
-      <p class="note">Submit a preliminary registration to the connected Supabase database. This is an independent service and does not submit an application to NIRA.</p>
+      <h1>National ID Registration</h1>
+      <p class="note">Complete the form and provide a clear, centered face photo. The NIN is issued after registration.</p>
       <form id="registration-form">
         <div class="grid">
-          <label class="full">Full name *
-            <input name="full_name" required maxlength="180" autocomplete="name">
+          <label>Surname *
+            <input name="surname" required maxlength="120" autocomplete="family-name">
           </label>
-          <label>Date of birth *
-            <input name="dob" type="date" required>
+          <label>Other Names *
+            <input name="other_names" required maxlength="180" autocomplete="given-name">
           </label>
-          <label>National ID number *
-            <input name="nin" required maxlength="14" autocomplete="off">
+          <label>Gender *
+            <select name="gender" required>
+              <option value="">Choose</option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
           </label>
-          <label>Phone number *
-            <input name="phone" type="tel" required maxlength="40" autocomplete="tel">
+          <label>Date of Birth *
+            <input name="date_of_birth" type="date" required>
+          </label>
+          <label>Place of Birth *
+            <input name="place_of_birth" required maxlength="180">
+          </label>
+          <label>Phone Number
+            <input name="phone" type="tel" maxlength="40" autocomplete="tel">
           </label>
           <label>District *
             <input name="district" required maxlength="120">
           </label>
-          <button class="full" type="submit">Submit registration</button>
+          <div class="photo-section full">
+            <strong>Photo *</strong>
+            <p class="note">Use good lighting and keep your full face centered. A clear, single-person photo is required.</p>
+            <video id="camera" autoplay playsinline muted hidden></video>
+            <img id="photo-preview" alt="Selected photo preview" hidden>
+            <canvas id="photo-canvas" hidden></canvas>
+            <input id="photo-upload" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            <div class="photo-actions">
+              <button id="take-photo" class="secondary" type="button">Take Photo with Camera</button>
+              <button id="upload-photo" class="secondary" type="button">Upload Photo</button>
+              <button id="capture-photo" type="button" hidden>Capture Photo</button>
+            </div>
+          </div>
+          <button class="full" type="submit">Submit Registration</button>
         </div>
       </form>
       <p id="status" role="status" aria-live="polite"></p>
     </section>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>
