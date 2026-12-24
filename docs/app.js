@@ -5,25 +5,8 @@ const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const PHOTO_ERROR = "Photo rejected - please take a clearer photo with your face centered and good lighting";
 const AGE_ERROR = "Rejected: You must be 18 years or above to register for a National ID in Uganda.";
 const PHONE_ERROR = "Enter a valid Uganda phone number: +256 followed by 9 digits, e.g. +256700000000";
-const DISTRICT_ERROR = "Please select your district of birth";
-const DISTRICTS = [
-  "Abim", "Adjumani", "Agago", "Alebtong", "Amolatar", "Amudat", "Amuria", "Amuru", "Apac", "Arua",
-  "Budaka", "Bududa", "Bugiri", "Bugweri", "Buhweju", "Buikwe", "Bukedea", "Bukomansimbi", "Bukwa",
-  "Bulambuli", "Buliisa", "Bundibugyo", "Bunyangabu", "Bushenyi", "Busia", "Butaleja", "Butambala",
-  "Butebo", "Buvuma", "Buyende", "Dokolo", "Gomba", "Gulu", "Hoima", "Ibanda", "Iganga", "Isingiro",
-  "Jinja", "Kaabong", "Kabale", "Kabarole", "Kaberamaido", "Kagadi", "Kakumiro", "Kalaki",
-  "Kalangala", "Kaliro", "Kalungu", "Kampala", "Kamuli", "Kamwenge", "Kanungu", "Kapchorwa",
-  "Kasanda", "Kasese", "Katakwi", "Kayunga", "Kazo", "Kibale", "Kiboga", "Kibuku", "Kikuube",
-  "Kiruhura", "Kiryandongo", "Kisoro", "Kitagwenda", "Kitgum", "Koboko", "Kole", "Kotido", "Kumi",
-  "Kwania", "Kween", "Kyankwanzi", "Kyegegwa", "Kyenjojo", "Kyotera", "Lamwo", "Lira", "Luuka",
-  "Luweero", "Lwengo", "Lyantonde", "Madi-Okollo", "Manafwa", "Maracha", "Masaka", "Masindi",
-  "Mayuge", "Mbale", "Mbarara", "Mitooma", "Mityana", "Moroto", "Moyo", "Mpigi", "Mubende",
-  "Mukono", "Nabilatuk", "Nakapiripirit", "Nakaseke", "Nakasongola", "Namayingo", "Namisindwa",
-  "Namutumba", "Napak", "Nebbi", "Ngora", "Ntoroko", "Ntungamo", "Nwoya", "Obongi", "Omoro",
-  "Otuke", "Oyam", "Pader", "Pakwach", "Pallisa", "Rakai", "Rubanda", "Rubirizi", "Rukungiri",
-  "Rwampara", "Sembabule", "Serere", "Sheema", "Sironko", "Soroti", "Terego", "Tororo", "Wakiso",
-  "Yumbe", "Zombo"
-];
+const LOCATION_DATA = window.UGANDA_LOCATIONS;
+const OTHER_VALUE = "__OTHER__";
 
 const form = document.querySelector("#registration-form");
 const status = document.querySelector("#status");
@@ -42,8 +25,32 @@ const phoneInput = form.elements.phone;
 const surnameInput = form.elements.surname;
 const otherNamesInput = form.elements.other_names;
 const genderInput = form.elements.gender;
-const placeOfBirthInput = form.elements.place_of_birth;
-const districtInput = form.elements.district;
+const physicalAddressInput = form.elements.physical_address;
+const sameAsBirthCheckbox = document.querySelector("#same-as-birth");
+const LOCATION_FIELDS = {
+  birth: {
+    district: form.elements.birth_district,
+    county: form.elements.birth_county,
+    subcounty: form.elements.birth_subcounty,
+    village: form.elements.birth_village,
+    subcountyOther: form.elements.birth_subcounty_other,
+    villageOther: form.elements.birth_village_other,
+    subcountyOtherField: document.querySelector("#birth-subcounty-other-field"),
+    villageOtherField: document.querySelector("#birth-village-other-field"),
+    label: "Birth"
+  },
+  residence: {
+    district: form.elements.residence_district,
+    county: form.elements.residence_county,
+    subcounty: form.elements.residence_subcounty,
+    village: form.elements.residence_village,
+    subcountyOther: form.elements.residence_subcounty_other,
+    villageOther: form.elements.residence_village_other,
+    subcountyOtherField: document.querySelector("#residence-subcounty-other-field"),
+    villageOtherField: document.querySelector("#residence-village-other-field"),
+    label: "Residence"
+  }
+};
 
 let cameraStream = null;
 let acceptedPhoto = null;
@@ -55,23 +62,317 @@ function showStatus(message, className = "") {
   status.textContent = message;
 }
 
-function populateDistricts() {
-  [placeOfBirthInput, districtInput].forEach((select) => {
-    DISTRICTS.forEach((district) => {
-      const option = document.createElement("option");
-      option.value = district;
-      option.textContent = district;
-      select.append(option);
-    });
-  });
-}
-
 function setFieldError(input, errorId, message) {
   const error = document.querySelector(`#${errorId}`);
   input.setCustomValidity(message);
   input.setAttribute("aria-invalid", message ? "true" : "false");
   error.textContent = message;
   return !message;
+}
+
+function locationErrorId(prefix, level) {
+  return `${prefix}-${level}-error`;
+}
+
+function locationLabel(prefix, level) {
+  const label = LOCATION_FIELDS[prefix].label;
+  const levelLabel = level === "subcounty" ? "Subcounty" : level.charAt(0).toUpperCase() + level.slice(1);
+  return `Please select your ${levelLabel} of ${label}`;
+}
+
+function normalizeLocationName(value) {
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function buildLocationIndex() {
+  const subcounties = new Map();
+  const villages = new Map();
+  Object.entries(LOCATION_DATA).forEach(([district, counties]) => {
+    Object.entries(counties).forEach(([county, subcountyMap]) => {
+      Object.entries(subcountyMap).forEach(([subcounty, villageList]) => {
+        const record = { district, county, subcounty };
+        const subcountyKey = normalizeLocationName(subcounty);
+        if (!subcounties.has(subcountyKey)) subcounties.set(subcountyKey, []);
+        subcounties.get(subcountyKey).push(record);
+        villageList.forEach((village) => {
+          const villageKey = normalizeLocationName(village);
+          if (!villages.has(villageKey)) villages.set(villageKey, []);
+          villages.get(villageKey).push({ ...record, village });
+        });
+      });
+    });
+  });
+  return { subcounties, villages };
+}
+
+const LOCATION_INDEX = buildLocationIndex();
+
+function setOptions(select, placeholder, values, includeOther = false) {
+  select.replaceChildren();
+  const placeholderOption = document.createElement("option");
+  placeholderOption.value = "";
+  placeholderOption.textContent = placeholder;
+  select.append(placeholderOption);
+  values.forEach((value) => {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = value;
+    select.append(option);
+  });
+  if (includeOther) {
+    const option = document.createElement("option");
+    option.value = OTHER_VALUE;
+    option.textContent = "Other (Type " + (select.name.includes("subcounty") ? "Subcounty" : "Village") + ")";
+    select.append(option);
+  }
+}
+
+function setLocationDisabledState(prefix) {
+  const fields = LOCATION_FIELDS[prefix];
+  const copyMode = prefix === "residence" && sameAsBirthCheckbox.checked;
+  fields.district.disabled = copyMode;
+  fields.county.disabled = copyMode || !fields.district.value;
+  fields.subcounty.disabled = copyMode || !fields.county.value;
+  fields.village.disabled = copyMode || !fields.subcounty.value;
+  fields.subcountyOther.disabled = copyMode || fields.subcounty.value !== OTHER_VALUE;
+  fields.villageOther.disabled = copyMode || fields.village.value !== OTHER_VALUE;
+  fields.subcountyOtherField.hidden = fields.subcounty.value !== OTHER_VALUE;
+  fields.villageOtherField.hidden = fields.village.value !== OTHER_VALUE;
+}
+
+function populateDistricts() {
+  const districts = Object.keys(LOCATION_DATA).sort((a, b) => a.localeCompare(b));
+  ["birth", "residence"].forEach((prefix) => setOptions(LOCATION_FIELDS[prefix].district, "-- Select District --", districts));
+}
+
+function populateCounties(prefix) {
+  const fields = LOCATION_FIELDS[prefix];
+  const district = fields.district.value;
+  const counties = district ? Object.keys(LOCATION_DATA[district]).sort((a, b) => a.localeCompare(b)) : [];
+  setOptions(fields.county, "-- Select County --", counties);
+  fields.county.value = "";
+  fields.subcounty.value = "";
+  fields.village.value = "";
+  fields.subcountyOther.value = "";
+  fields.villageOther.value = "";
+  setOptions(fields.subcounty, "-- Select Subcounty --", []);
+  setOptions(fields.village, "-- Select Village --", []);
+  setLocationDisabledState(prefix);
+}
+
+function populateSubcounties(prefix) {
+  const fields = LOCATION_FIELDS[prefix];
+  const district = fields.district.value;
+  const county = fields.county.value;
+  const subcounties = district && county ? Object.keys(LOCATION_DATA[district][county]).sort((a, b) => a.localeCompare(b)) : [];
+  setOptions(fields.subcounty, "-- Select Subcounty --", subcounties, true);
+  fields.subcounty.value = "";
+  fields.village.value = "";
+  fields.subcountyOther.value = "";
+  fields.villageOther.value = "";
+  setOptions(fields.village, "-- Select Village --", []);
+  setLocationDisabledState(prefix);
+}
+
+function populateVillages(prefix) {
+  const fields = LOCATION_FIELDS[prefix];
+  const district = fields.district.value;
+  const county = fields.county.value;
+  const subcounty = fields.subcounty.value;
+  const villageList = district && county && subcounty !== OTHER_VALUE
+    ? LOCATION_DATA[district]?.[county]?.[subcounty]
+    : null;
+  const villages = Array.isArray(villageList)
+    ? [...villageList].sort((a, b) => a.localeCompare(b))
+    : [];
+  setOptions(fields.village, "-- Select Village --", villages, true);
+  fields.village.value = "";
+  fields.villageOther.value = "";
+  setLocationDisabledState(prefix);
+}
+
+function clearLocationErrors(prefix) {
+  ["district", "county", "subcounty", "village"].forEach((level) => {
+    const input = LOCATION_FIELDS[prefix][level];
+    input.setCustomValidity("");
+    input.setAttribute("aria-invalid", "false");
+    document.querySelector(`#${locationErrorId(prefix, level)}`).textContent = "";
+  });
+}
+
+function setLocationCorrection(prefix, level, message) {
+  const input = LOCATION_FIELDS[prefix][level];
+  input.setCustomValidity("");
+  input.setAttribute("aria-invalid", "true");
+  document.querySelector(`#${locationErrorId(prefix, level)}`).textContent = message;
+}
+
+function locationValue(fields, level) {
+  const select = fields[level];
+  if (select.value !== OTHER_VALUE) return select.value;
+  return fields[`${level}Other`].value.trim();
+}
+
+function uniqueIndexMatch(index, value) {
+  const matches = index.get(normalizeLocationName(value)) || [];
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function correctionLocation(record) {
+  const location = record.county === record.subcounty
+    ? record.county
+    : `${record.subcounty}, ${record.county}`;
+  return `${location}, ${record.district} District`;
+}
+
+function applyLocationRecord(prefix, record) {
+  const fields = LOCATION_FIELDS[prefix];
+  fields.district.value = record.district;
+  populateCounties(prefix);
+  fields.county.value = record.county;
+  populateSubcounties(prefix);
+  fields.subcounty.value = record.subcounty;
+  populateVillages(prefix);
+  fields.village.value = record.village;
+  setLocationDisabledState(prefix);
+}
+
+function autoCorrectLocation(prefix) {
+  const fields = LOCATION_FIELDS[prefix];
+  const typedSubcounty = fields.subcounty.value === OTHER_VALUE ? fields.subcountyOther.value.trim() : "";
+  const typedVillage = fields.village.value === OTHER_VALUE ? fields.villageOther.value.trim() : "";
+  const searchName = typedVillage || typedSubcounty;
+  const index = typedVillage ? LOCATION_INDEX.villages : LOCATION_INDEX.subcounties;
+  const match = searchName ? uniqueIndexMatch(index, searchName) : null;
+
+  if (match) {
+    const wrongDistrict = fields.district.value && fields.district.value !== match.district ? fields.district.value : "";
+    const wrongCounty = fields.county.value && fields.county.value !== match.county ? fields.county.value : "";
+    const wrongSubcounty = fields.subcounty.value && fields.subcounty.value !== match.subcounty && fields.subcounty.value !== OTHER_VALUE
+      ? fields.subcounty.value
+      : "";
+    if (typedVillage || typedSubcounty || wrongDistrict || wrongCounty || wrongSubcounty) {
+      applyLocationRecord(prefix, match);
+      const wrongPlace = wrongDistrict || wrongCounty || wrongSubcounty;
+      const name = typedVillage || typedSubcounty;
+      setLocationCorrection(prefix, typedVillage ? "village" : "subcounty",
+        `Correction: ${name} is in ${correctionLocation(match)}, not in ${wrongPlace}. We have corrected it for you.`);
+    }
+    return;
+  }
+
+  if (!typedVillage && fields.village.value) {
+    const selectedVillage = fields.village.value;
+    const selectedMatch = uniqueIndexMatch(LOCATION_INDEX.villages, selectedVillage);
+    if (selectedMatch && (fields.district.value !== selectedMatch.district ||
+      fields.county.value !== selectedMatch.county ||
+      fields.subcounty.value !== selectedMatch.subcounty)) {
+      applyLocationRecord(prefix, selectedMatch);
+      setLocationCorrection(prefix, "village",
+        `Correction: ${selectedVillage} is in ${correctionLocation(selectedMatch)}. We have corrected it for you.`);
+    }
+  }
+
+  if (!typedVillage && !typedSubcounty && fields.subcounty.value) {
+    const selectedSubcounty = fields.subcounty.value;
+    const selectedMatch = uniqueIndexMatch(LOCATION_INDEX.subcounties, selectedSubcounty);
+    if (selectedMatch && (fields.district.value !== selectedMatch.district ||
+      fields.county.value !== selectedMatch.county)) {
+      applyLocationRecord(prefix, selectedMatch);
+      setLocationCorrection(prefix, "subcounty",
+        `Correction: ${selectedSubcounty} is in ${correctionLocation(selectedMatch)}. We have corrected it for you.`);
+    }
+  }
+}
+
+function validateLocation(prefix) {
+  autoCorrectLocation(prefix);
+  const fields = LOCATION_FIELDS[prefix];
+  const levels = ["district", "county", "subcounty", "village"];
+  const valid = levels.map((level) => {
+    const input = fields[level];
+    const errorElement = document.querySelector(`#${locationErrorId(prefix, level)}`);
+    if (errorElement.textContent.startsWith("Correction:") && input.value) return true;
+    if (!input.value) return setFieldError(input, locationErrorId(prefix, level), locationLabel(prefix, level));
+    if (input.value === OTHER_VALUE) {
+      const typedInput = fields[`${level}Other`];
+      if (!typedInput.value.trim()) {
+        setFieldError(input, locationErrorId(prefix, level), "");
+        return setFieldError(typedInput, locationErrorId(prefix, level), `Please type your ${level === "subcounty" ? "Subcounty" : "Village"} of ${fields.label}`);
+      }
+      return setFieldError(typedInput, locationErrorId(prefix, level), "");
+    }
+    return setFieldError(input, locationErrorId(prefix, level), "");
+  }).every(Boolean);
+  return valid;
+}
+
+function copyBirthToResidence() {
+  const birth = LOCATION_FIELDS.birth;
+  const residence = LOCATION_FIELDS.residence;
+  residence.district.value = birth.district.value;
+  populateCounties("residence");
+  residence.county.value = birth.county.value;
+  populateSubcounties("residence");
+  residence.subcounty.value = birth.subcounty.value;
+  populateVillages("residence");
+  residence.village.value = birth.village.value;
+  residence.subcountyOther.value = birth.subcountyOther.value;
+  residence.villageOther.value = birth.villageOther.value;
+  setLocationDisabledState("residence");
+}
+
+function resetLocationState() {
+  sameAsBirthCheckbox.checked = false;
+  ["birth", "residence"].forEach((prefix) => {
+    const fields = LOCATION_FIELDS[prefix];
+    fields.district.value = "";
+    fields.county.value = "";
+    fields.subcounty.value = "";
+    fields.village.value = "";
+    fields.subcountyOther.value = "";
+    fields.villageOther.value = "";
+    setOptions(fields.county, "-- Select County --", []);
+    setOptions(fields.subcounty, "-- Select Subcounty --", []);
+    setOptions(fields.village, "-- Select Village --", []);
+    clearLocationErrors(prefix);
+    setLocationDisabledState(prefix);
+  });
+}
+
+function initializeLocations() {
+  if (!LOCATION_DATA) throw new Error("Uganda location data could not be loaded.");
+  populateDistricts();
+  ["birth", "residence"].forEach((prefix) => {
+    const fields = LOCATION_FIELDS[prefix];
+    fields.district.addEventListener("change", () => {
+      populateCounties(prefix);
+      if (prefix === "birth" && sameAsBirthCheckbox.checked) copyBirthToResidence();
+    });
+    fields.county.addEventListener("change", () => {
+      populateSubcounties(prefix);
+      if (prefix === "birth" && sameAsBirthCheckbox.checked) copyBirthToResidence();
+    });
+    fields.subcounty.addEventListener("change", () => {
+      populateVillages(prefix);
+      if (prefix === "birth" && sameAsBirthCheckbox.checked) copyBirthToResidence();
+    });
+    fields.village.addEventListener("change", () => {
+      setLocationDisabledState(prefix);
+      if (prefix === "birth" && sameAsBirthCheckbox.checked) copyBirthToResidence();
+    });
+    fields.subcountyOther.addEventListener("input", () => {
+      if (prefix === "birth" && sameAsBirthCheckbox.checked) copyBirthToResidence();
+    });
+    fields.villageOther.addEventListener("input", () => {
+      if (prefix === "birth" && sameAsBirthCheckbox.checked) copyBirthToResidence();
+    });
+    setLocationDisabledState(prefix);
+  });
+  sameAsBirthCheckbox.addEventListener("change", () => {
+    if (sameAsBirthCheckbox.checked) copyBirthToResidence();
+    else setLocationDisabledState("residence");
+  });
 }
 
 function validateName(input, errorId, label) {
@@ -123,20 +424,21 @@ function validatePhone() {
   return setFieldError(phoneInput, "phone-error", "");
 }
 
-function validateDistrict(select, errorId) {
-  if (!select.value) return setFieldError(select, errorId, DISTRICT_ERROR);
-  return setFieldError(select, errorId, "");
-}
-
 function validateRegistration() {
+  const birthValid = validateLocation("birth");
+  const residenceValid = validateLocation("residence");
+  const physicalAddressValid = physicalAddressInput.value.trim().length >= 10
+    ? setFieldError(physicalAddressInput, "physical-address-error", "")
+    : setFieldError(physicalAddressInput, "physical-address-error", "Physical Address must contain at least 10 characters.");
   const valid = [
     validateName(surnameInput, "surname-error", "Surname"),
     validateName(otherNamesInput, "other-names-error", "Other Names"),
     setFieldError(genderInput, "gender-error", genderInput.value ? "" : "Gender is required."),
     validateDateOfBirth(),
-    validateDistrict(placeOfBirthInput, "place-of-birth-error"),
     validatePhone(),
-    validateDistrict(districtInput, "district-error")
+    birthValid,
+    residenceValid,
+    physicalAddressValid
   ].every(Boolean);
 
   if (!valid) {
@@ -146,7 +448,7 @@ function validateRegistration() {
   return form.checkValidity();
 }
 
-populateDistricts();
+initializeLocations();
 dateOfBirthInput.max = localDateString(new Date());
 dateOfBirthInput.addEventListener("change", validateDateOfBirth);
 dateOfBirthInput.addEventListener("input", validateDateOfBirth);
@@ -159,8 +461,6 @@ phoneInput.addEventListener("blur", validatePhone);
 surnameInput.addEventListener("blur", () => validateName(surnameInput, "surname-error", "Surname"));
 otherNamesInput.addEventListener("blur", () => validateName(otherNamesInput, "other-names-error", "Other Names"));
 genderInput.addEventListener("change", () => setFieldError(genderInput, "gender-error", genderInput.value ? "" : "Gender is required."));
-placeOfBirthInput.addEventListener("change", () => validateDistrict(placeOfBirthInput, "place-of-birth-error"));
-districtInput.addEventListener("change", () => validateDistrict(districtInput, "district-error"));
 
 function stopCamera() {
   if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
@@ -438,6 +738,10 @@ form.addEventListener("submit", async (event) => {
   submitButton.disabled = true;
   showStatus("Submitting registration...");
   const values = Object.fromEntries(new FormData(form));
+  const birthVillage = values.birth_village === OTHER_VALUE ? values.birth_village_other.trim() : values.birth_village;
+  const birthSubcounty = values.birth_subcounty === OTHER_VALUE ? values.birth_subcounty_other.trim() : values.birth_subcounty;
+  const residenceVillage = values.residence_village === OTHER_VALUE ? values.residence_village_other.trim() : values.residence_village;
+  const residenceSubcounty = values.residence_subcounty === OTHER_VALUE ? values.residence_subcounty_other.trim() : values.residence_subcounty;
   const trackingCode = createTrackingCode();
   let uploadedPath = null;
 
@@ -449,15 +753,25 @@ form.addEventListener("submit", async (event) => {
       other_names: values.other_names.trim(),
       gender: values.gender,
       date_of_birth: values.date_of_birth,
-      place_of_birth: values.place_of_birth.trim(),
+      place_of_birth: birthVillage,
       phone: values.phone.trim() || null,
-      district: values.district.trim(),
+      district: values.birth_district,
+      birth_district: values.birth_district,
+      birth_county: values.birth_county,
+      birth_subcounty: birthSubcounty,
+      birth_village: birthVillage,
+      residence_district: values.residence_district,
+      residence_county: values.residence_county,
+      residence_subcounty: residenceSubcounty,
+      residence_village: residenceVillage,
+      physical_address: values.physical_address.trim(),
       photo_url: uploaded.url,
       tracking_code: trackingCode,
       status: "PENDING"
     });
     showStatus(`Registration successful! Your Tracking Code is: ${trackingCode} - Save this code to track your registration`, "success");
     form.reset();
+    resetLocationState();
     form.querySelectorAll("input, select").forEach((input) => input.setCustomValidity(""));
     form.querySelectorAll(".field-error").forEach((error) => {
       error.textContent = "";

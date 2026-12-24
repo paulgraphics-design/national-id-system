@@ -23,6 +23,12 @@
     .success { color: #157347; }
     .error { color: #b42318; }
     .field-error { min-height: 20px; margin: 0; color: #b42318; font-size: 14px; font-weight: 600; overflow-wrap: break-word; }
+    .location-section { width: 100%; max-width: 100%; padding: 16px; border: 1px solid #d5dce4; border-radius: 10px; }
+    .location-section h2 { margin: 0 0 16px; font-size: 1.35rem; }
+    .location-fields { display: grid; grid-template-columns: 1fr; gap: 16px; min-width: 0; }
+    .same-as-birth { display: flex; align-items: flex-start; gap: 10px; padding: 4px 0; font-weight: 700; }
+    .same-as-birth input { width: auto; min-width: 20px; padding: 0; margin-top: 3px; }
+    .other-location[hidden] { display: none; }
     .track-card { margin-top: 24px; }
     .track-result { margin-top: 18px; padding: 18px; border-radius: 10px; background: #f8fafc; }
     .track-result[hidden] { display: none; }
@@ -45,6 +51,7 @@
       .card { padding: 28px; }
       .grid { grid-template-columns: 1fr 1fr; }
       .full { grid-column: 1 / -1; }
+      .location-fields { grid-template-columns: 1fr 1fr; }
       .photo-actions { grid-template-columns: 1fr 1fr; }
       .track-details div { grid-template-columns: 150px 1fr; gap: 12px; }
     }
@@ -77,22 +84,88 @@
             <input name="date_of_birth" type="date" required aria-describedby="date-of-birth-error">
             <span id="date-of-birth-error" class="field-error" role="alert"></span>
           </label>
-          <label>Place of Birth (District) *
-            <select name="place_of_birth" required aria-describedby="place-of-birth-error">
-              <option value="">-- Select District --</option>
-            </select>
-            <span id="place-of-birth-error" class="field-error" role="alert"></span>
-          </label>
           <label>Phone Number *
             <input name="phone" type="tel" required maxlength="13" autocomplete="tel" inputmode="tel" placeholder="+256700000000" aria-describedby="phone-error">
             <span id="phone-error" class="field-error" role="alert"></span>
           </label>
-          <label>District *
-            <select name="district" required aria-describedby="district-error">
-              <option value="">-- Select District --</option>
-            </select>
-            <span id="district-error" class="field-error" role="alert"></span>
+          <section class="location-section full" aria-labelledby="place-of-birth-heading">
+            <h2 id="place-of-birth-heading">Place of Birth</h2>
+            <div class="location-fields">
+              <label>District of Birth *
+                <select name="birth_district" required aria-describedby="birth-district-error">
+                  <option value="">-- Select District --</option>
+                </select>
+                <span id="birth-district-error" class="field-error" role="alert"></span>
+              </label>
+              <label>County of Birth *
+                <select name="birth_county" required disabled aria-describedby="birth-county-error">
+                  <option value="">-- Select County --</option>
+                </select>
+                <span id="birth-county-error" class="field-error" role="alert"></span>
+              </label>
+              <label>Subcounty / Division / Town Council of Birth *
+                <select name="birth_subcounty" required disabled aria-describedby="birth-subcounty-error">
+                  <option value="">-- Select Subcounty --</option>
+                </select>
+                <span id="birth-subcounty-error" class="field-error" role="alert"></span>
+              </label>
+              <label class="other-location" id="birth-subcounty-other-field" hidden>Type your Subcounty *
+                <input name="birth_subcounty_other" minlength="2" maxlength="120" aria-describedby="birth-subcounty-error">
+              </label>
+              <label>Village / Cell / Ward of Birth *
+                <select name="birth_village" required disabled aria-describedby="birth-village-error">
+                  <option value="">-- Select Village --</option>
+                </select>
+                <span id="birth-village-error" class="field-error" role="alert"></span>
+              </label>
+              <label class="other-location" id="birth-village-other-field" hidden>Type your Village / Cell *
+                <input name="birth_village_other" minlength="2" maxlength="120" aria-describedby="birth-village-error">
+              </label>
+            </div>
+          </section>
+          <label class="same-as-birth full">
+            <input id="same-as-birth" type="checkbox">
+            Place of Residence is same as Place of Birth
           </label>
+          <section class="location-section full" aria-labelledby="place-of-residence-heading">
+            <h2 id="place-of-residence-heading">Place of Residence</h2>
+            <div class="location-fields">
+              <label>District of Residence *
+                <select name="residence_district" required aria-describedby="residence-district-error">
+                  <option value="">-- Select District --</option>
+                </select>
+                <span id="residence-district-error" class="field-error" role="alert"></span>
+              </label>
+              <label>County of Residence *
+                <select name="residence_county" required disabled aria-describedby="residence-county-error">
+                  <option value="">-- Select County --</option>
+                </select>
+                <span id="residence-county-error" class="field-error" role="alert"></span>
+              </label>
+              <label>Subcounty / Division / Town Council of Residence *
+                <select name="residence_subcounty" required disabled aria-describedby="residence-subcounty-error">
+                  <option value="">-- Select Subcounty --</option>
+                </select>
+                <span id="residence-subcounty-error" class="field-error" role="alert"></span>
+              </label>
+              <label class="other-location" id="residence-subcounty-other-field" hidden>Type your Subcounty *
+                <input name="residence_subcounty_other" minlength="2" maxlength="120" aria-describedby="residence-subcounty-error">
+              </label>
+              <label>Village / Cell / Ward of Residence *
+                <select name="residence_village" required disabled aria-describedby="residence-village-error">
+                  <option value="">-- Select Village --</option>
+                </select>
+                <span id="residence-village-error" class="field-error" role="alert"></span>
+              </label>
+              <label class="other-location" id="residence-village-other-field" hidden>Type your Village / Cell *
+                <input name="residence_village_other" minlength="2" maxlength="120" aria-describedby="residence-village-error">
+              </label>
+              <label class="full">Physical Address *
+                <input name="physical_address" required minlength="10" maxlength="255" placeholder="e.g. Plot 12, Bombo Road, Near Wandegeya Market" aria-describedby="physical-address-error">
+                <span id="physical-address-error" class="field-error" role="alert"></span>
+              </label>
+            </div>
+          </section>
           <div class="photo-section full">
             <strong>Photo *</strong>
             <p class="note">Use good lighting and keep your full face centered. A clear, single-person photo is required.</p>
@@ -123,6 +196,7 @@
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+  <script src="./uganda-locations.js?v=20261224"></script>
   <script src="./app.js?v=20261224"></script>
 </body>
 </html>
