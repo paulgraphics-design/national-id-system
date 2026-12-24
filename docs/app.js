@@ -3,6 +3,27 @@ const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZ
 const PHOTO_BUCKET = "registration-photos";
 const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
 const PHOTO_ERROR = "Photo rejected - please take a clearer photo with your face centered and good lighting";
+const AGE_ERROR = "Rejected: You must be 18 years or above to register for a National ID in Uganda.";
+const PHONE_ERROR = "Enter a valid Uganda phone number: +256 followed by 9 digits, e.g. +256700000000";
+const DISTRICT_ERROR = "Please select your district of birth";
+const DISTRICTS = [
+  "Abim", "Adjumani", "Agago", "Alebtong", "Amolatar", "Amudat", "Amuria", "Amuru", "Apac", "Arua",
+  "Budaka", "Bududa", "Bugiri", "Bugweri", "Buhweju", "Buikwe", "Bukedea", "Bukomansimbi", "Bukwa",
+  "Bulambuli", "Buliisa", "Bundibugyo", "Bunyangabu", "Bushenyi", "Busia", "Butaleja", "Butambala",
+  "Butebo", "Buvuma", "Buyende", "Dokolo", "Gomba", "Gulu", "Hoima", "Ibanda", "Iganga", "Isingiro",
+  "Jinja", "Kaabong", "Kabale", "Kabarole", "Kaberamaido", "Kagadi", "Kakumiro", "Kalaki",
+  "Kalangala", "Kaliro", "Kalungu", "Kampala", "Kamuli", "Kamwenge", "Kanungu", "Kapchorwa",
+  "Kasanda", "Kasese", "Katakwi", "Kayunga", "Kazo", "Kibale", "Kiboga", "Kibuku", "Kikuube",
+  "Kiruhura", "Kiryandongo", "Kisoro", "Kitagwenda", "Kitgum", "Koboko", "Kole", "Kotido", "Kumi",
+  "Kwania", "Kween", "Kyankwanzi", "Kyegegwa", "Kyenjojo", "Kyotera", "Lamwo", "Lira", "Luuka",
+  "Luweero", "Lwengo", "Lyantonde", "Madi-Okollo", "Manafwa", "Maracha", "Masaka", "Masindi",
+  "Mayuge", "Mbale", "Mbarara", "Mitooma", "Mityana", "Moroto", "Moyo", "Mpigi", "Mubende",
+  "Mukono", "Nabilatuk", "Nakapiripirit", "Nakaseke", "Nakasongola", "Namayingo", "Namisindwa",
+  "Namutumba", "Napak", "Nebbi", "Ngora", "Ntoroko", "Ntungamo", "Nwoya", "Obongi", "Omoro",
+  "Otuke", "Oyam", "Pader", "Pakwach", "Pallisa", "Rakai", "Rubanda", "Rubirizi", "Rukungiri",
+  "Rwampara", "Sembabule", "Serere", "Sheema", "Sironko", "Soroti", "Terego", "Tororo", "Wakiso",
+  "Yumbe", "Zombo"
+];
 
 const form = document.querySelector("#registration-form");
 const status = document.querySelector("#status");
@@ -16,6 +37,13 @@ const capturePhotoButton = document.querySelector("#capture-photo");
 const submitButton = form.querySelector('button[type="submit"]');
 const trackingForm = document.querySelector("#tracking-form");
 const trackingResult = document.querySelector("#tracking-result");
+const dateOfBirthInput = form.elements.date_of_birth;
+const phoneInput = form.elements.phone;
+const surnameInput = form.elements.surname;
+const otherNamesInput = form.elements.other_names;
+const genderInput = form.elements.gender;
+const placeOfBirthInput = form.elements.place_of_birth;
+const districtInput = form.elements.district;
 
 let cameraStream = null;
 let acceptedPhoto = null;
@@ -26,6 +54,113 @@ function showStatus(message, className = "") {
   status.className = className;
   status.textContent = message;
 }
+
+function populateDistricts() {
+  [placeOfBirthInput, districtInput].forEach((select) => {
+    DISTRICTS.forEach((district) => {
+      const option = document.createElement("option");
+      option.value = district;
+      option.textContent = district;
+      select.append(option);
+    });
+  });
+}
+
+function setFieldError(input, errorId, message) {
+  const error = document.querySelector(`#${errorId}`);
+  input.setCustomValidity(message);
+  input.setAttribute("aria-invalid", message ? "true" : "false");
+  error.textContent = message;
+  return !message;
+}
+
+function validateName(input, errorId, label) {
+  const value = input.value.trim();
+  if (!value) return setFieldError(input, errorId, `${label} is required.`);
+  if (value.length < 2) return setFieldError(input, errorId, `${label} must contain at least 2 letters.`);
+  if (!/^\p{L}+$/u.test(value)) return setFieldError(input, errorId, `${label} must contain letters only.`);
+  return setFieldError(input, errorId, "");
+}
+
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function validateDateOfBirth() {
+  const value = dateOfBirthInput.value;
+  if (!value) return setFieldError(dateOfBirthInput, "date-of-birth-error", "Date of Birth is required.");
+
+  const birthDate = new Date(`${value}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  if (birthDate > today) {
+    return setFieldError(dateOfBirthInput, "date-of-birth-error", "Date of Birth cannot be in the future.");
+  }
+
+  let age = today.getFullYear() - birthDate.getFullYear();
+  const monthDifference = today.getMonth() - birthDate.getMonth();
+  if (monthDifference < 0 || (monthDifference === 0 && today.getDate() < birthDate.getDate())) age--;
+  if (age < 18) return setFieldError(dateOfBirthInput, "date-of-birth-error", AGE_ERROR);
+  return setFieldError(dateOfBirthInput, "date-of-birth-error", "");
+}
+
+function normalizePhone(value) {
+  const trimmed = value.trim();
+  if (/^0\d{9}$/.test(trimmed)) return `+256${trimmed.slice(1)}`;
+  return trimmed;
+}
+
+function validatePhone() {
+  const value = normalizePhone(phoneInput.value);
+  phoneInput.value = value;
+  if (!value) return setFieldError(phoneInput, "phone-error", "Phone Number is required.");
+  if (!/^\+2567\d{8}$/.test(value)) {
+    return setFieldError(phoneInput, "phone-error", PHONE_ERROR);
+  }
+  return setFieldError(phoneInput, "phone-error", "");
+}
+
+function validateDistrict(select, errorId) {
+  if (!select.value) return setFieldError(select, errorId, DISTRICT_ERROR);
+  return setFieldError(select, errorId, "");
+}
+
+function validateRegistration() {
+  const valid = [
+    validateName(surnameInput, "surname-error", "Surname"),
+    validateName(otherNamesInput, "other-names-error", "Other Names"),
+    setFieldError(genderInput, "gender-error", genderInput.value ? "" : "Gender is required."),
+    validateDateOfBirth(),
+    validateDistrict(placeOfBirthInput, "place-of-birth-error"),
+    validatePhone(),
+    validateDistrict(districtInput, "district-error")
+  ].every(Boolean);
+
+  if (!valid) {
+    form.reportValidity();
+    return false;
+  }
+  return form.checkValidity();
+}
+
+populateDistricts();
+dateOfBirthInput.max = localDateString(new Date());
+dateOfBirthInput.addEventListener("change", validateDateOfBirth);
+dateOfBirthInput.addEventListener("input", validateDateOfBirth);
+phoneInput.addEventListener("input", () => {
+  const normalized = normalizePhone(phoneInput.value);
+  if (normalized !== phoneInput.value) phoneInput.value = normalized;
+  validatePhone();
+});
+phoneInput.addEventListener("blur", validatePhone);
+surnameInput.addEventListener("blur", () => validateName(surnameInput, "surname-error", "Surname"));
+otherNamesInput.addEventListener("blur", () => validateName(otherNamesInput, "other-names-error", "Other Names"));
+genderInput.addEventListener("change", () => setFieldError(genderInput, "gender-error", genderInput.value ? "" : "Gender is required."));
+placeOfBirthInput.addEventListener("change", () => validateDistrict(placeOfBirthInput, "place-of-birth-error"));
+districtInput.addEventListener("change", () => validateDistrict(districtInput, "district-error"));
 
 function stopCamera() {
   if (cameraStream) cameraStream.getTracks().forEach((track) => track.stop());
@@ -294,7 +429,7 @@ function escapeHtml(value) {
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!form.reportValidity()) return;
+  if (!validateRegistration()) return;
   if (!acceptedPhoto) {
     showStatus(PHOTO_ERROR, "error");
     return;
@@ -323,6 +458,10 @@ form.addEventListener("submit", async (event) => {
     });
     showStatus(`Registration successful! Your Tracking Code is: ${trackingCode} - Save this code to track your registration`, "success");
     form.reset();
+    form.querySelectorAll("input, select").forEach((input) => input.setCustomValidity(""));
+    form.querySelectorAll(".field-error").forEach((error) => {
+      error.textContent = "";
+    });
     acceptedPhoto = null;
     preview.hidden = true;
   } catch (error) {

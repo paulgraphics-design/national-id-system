@@ -6,40 +6,47 @@
   <title>National ID Registration</title>
   <style>
     :root { color-scheme: light; font-family: Arial, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
     body { margin: 0; background: #f4f6f8; color: #17212b; }
-    main { width: min(760px, calc(100% - 32px)); margin: 40px auto; }
-    .card { background: #fff; border-radius: 14px; padding: 28px; box-shadow: 0 8px 30px rgba(23,33,43,.08); }
-    h1 { margin-top: 0; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    label { display: grid; gap: 6px; font-weight: 600; }
-    input, select, button { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid #bcc5cf; border-radius: 8px; font: inherit; }
-    button { border: 0; background: #1261a0; color: #fff; font-weight: 700; cursor: pointer; }
+    main { width: 100%; max-width: 100%; margin: 0 auto; padding: 16px; }
+    .card { width: 100%; max-width: 100%; background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 8px 30px rgba(23,33,43,.08); overflow-wrap: break-word; }
+    h1 { margin-top: 0; overflow-wrap: break-word; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 16px; min-width: 0; }
+    label { display: grid; gap: 6px; min-width: 0; font-weight: 600; overflow-wrap: break-word; }
+    input, select, button { width: 100%; max-width: 100%; min-width: 0; padding: 12px; border: 1px solid #bcc5cf; border-radius: 8px; font: inherit; font-size: 16px; }
+    button { border: 0; background: #1261a0; color: #fff; font-weight: 700; cursor: pointer; overflow-wrap: break-word; }
     button.secondary { background: #fff; color: #1261a0; border: 1px solid #1261a0; }
     button:disabled { opacity: .65; cursor: wait; }
-    .full { grid-column: 1 / -1; }
+    .full { grid-column: auto; }
     #status { min-height: 24px; margin: 16px 0 0; }
     .success { color: #157347; }
     .error { color: #b42318; }
+    .field-error { min-height: 20px; margin: 0; color: #b42318; font-size: 14px; font-weight: 600; overflow-wrap: break-word; }
     .track-card { margin-top: 24px; }
     .track-result { margin-top: 18px; padding: 18px; border-radius: 10px; background: #f8fafc; }
     .track-result[hidden] { display: none; }
     .track-details { display: grid; gap: 10px; margin: 0; }
-    .track-details div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; }
+    .track-details div { display: grid; grid-template-columns: 1fr; gap: 4px; min-width: 0; }
     .track-details dt { font-weight: 700; }
-    .track-details dd { margin: 0; }
+    .track-details dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
     .current-status { display: block; margin-top: 6px; font-size: 1.45rem; font-weight: 800; text-transform: uppercase; }
     .status-pending { color: #b45309; }
     .status-processing { color: #0969da; }
     .status-approved { color: #157347; }
     .note { color: #52606d; line-height: 1.5; }
-    .photo-section { padding: 18px; border: 1px solid #d5dce4; border-radius: 10px; }
-    .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-    #camera { width: 100%; max-height: 420px; background: #111; border-radius: 10px; object-fit: cover; }
-    #photo-preview { display: block; width: 100%; max-height: 420px; margin-top: 12px; border-radius: 10px; object-fit: contain; background: #eef2f5; }
+    .photo-section { width: 100%; max-width: 100%; padding: 16px; border: 1px solid #d5dce4; border-radius: 10px; }
+    .photo-actions { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; min-width: 0; }
+    #camera { width: 100%; max-width: 100%; max-height: 420px; background: #111; border-radius: 10px; object-fit: cover; }
+    #photo-preview { display: block; width: 100%; max-width: 100%; max-height: 420px; margin-top: 12px; border-radius: 10px; object-fit: contain; background: #eef2f5; }
     #photo-preview[hidden], #camera[hidden], #capture-photo[hidden] { display: none; }
-    @media (max-width: 620px) {
-      .grid, .photo-actions { grid-template-columns: 1fr; }
-      .full { grid-column: auto; }
+    @media (min-width: 620px) {
+      main { width: min(760px, 100%); padding: 32px 16px; }
+      .card { padding: 28px; }
+      .grid { grid-template-columns: 1fr 1fr; }
+      .full { grid-column: 1 / -1; }
+      .photo-actions { grid-template-columns: 1fr 1fr; }
+      .track-details div { grid-template-columns: 150px 1fr; gap: 12px; }
     }
   </style>
 </head>
@@ -51,29 +58,40 @@
       <form id="registration-form">
         <div class="grid">
           <label>Surname *
-            <input name="surname" required maxlength="120" autocomplete="family-name">
+            <input name="surname" required minlength="2" maxlength="120" autocomplete="family-name" aria-describedby="surname-error">
+            <span id="surname-error" class="field-error" role="alert"></span>
           </label>
           <label>Other Names *
-            <input name="other_names" required maxlength="180" autocomplete="given-name">
+            <input name="other_names" required minlength="2" maxlength="180" autocomplete="given-name" aria-describedby="other-names-error">
+            <span id="other-names-error" class="field-error" role="alert"></span>
           </label>
           <label>Gender *
-            <select name="gender" required>
-              <option value="">Choose</option>
+            <select name="gender" required aria-describedby="gender-error">
+              <option value="">-- Select Gender --</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
             </select>
+            <span id="gender-error" class="field-error" role="alert"></span>
           </label>
           <label>Date of Birth *
-            <input name="date_of_birth" type="date" required>
+            <input name="date_of_birth" type="date" required aria-describedby="date-of-birth-error">
+            <span id="date-of-birth-error" class="field-error" role="alert"></span>
           </label>
-          <label>Place of Birth *
-            <input name="place_of_birth" required maxlength="180">
+          <label>Place of Birth (District) *
+            <select name="place_of_birth" required aria-describedby="place-of-birth-error">
+              <option value="">-- Select District --</option>
+            </select>
+            <span id="place-of-birth-error" class="field-error" role="alert"></span>
           </label>
-          <label>Phone Number
-            <input name="phone" type="tel" maxlength="40" autocomplete="tel">
+          <label>Phone Number *
+            <input name="phone" type="tel" required maxlength="13" autocomplete="tel" inputmode="tel" placeholder="+256700000000" aria-describedby="phone-error">
+            <span id="phone-error" class="field-error" role="alert"></span>
           </label>
           <label>District *
-            <input name="district" required maxlength="120">
+            <select name="district" required aria-describedby="district-error">
+              <option value="">-- Select District --</option>
+            </select>
+            <span id="district-error" class="field-error" role="alert"></span>
           </label>
           <div class="photo-section full">
             <strong>Photo *</strong>
@@ -105,6 +123,6 @@
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
-  <script src="./app.js?v=20261222"></script>
+  <script src="./app.js?v=20261224"></script>
 </body>
 </html>
