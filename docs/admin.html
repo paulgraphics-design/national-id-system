@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>National ID Admin Dashboard</title>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { width: 100%; max-width: 100%; overflow-x: hidden; }
+    body { margin: 0; background: #eef3f8; color: #17212b; }
+    main { width: 100%; max-width: 100%; padding: 16px; }
+    [hidden] { display: none !important; }
+    h1, h2, h3 { margin-top: 0; overflow-wrap: break-word; }
+    .card { width: 100%; max-width: 100%; padding: 16px; background: #fff; border-radius: 14px; box-shadow: 0 8px 30px rgba(23,33,43,.08); overflow-wrap: break-word; }
+    .login-card { max-width: 440px; margin: 32px auto; }
+    .field { display: grid; gap: 6px; margin-bottom: 14px; font-weight: 700; }
+    input, select, button, textarea { width: 100%; max-width: 100%; min-width: 0; padding: 12px; border: 1px solid #bcc5cf; border-radius: 8px; font: inherit; font-size: 16px; }
+    textarea { min-height: 96px; resize: vertical; }
+    button { border: 0; background: #1261a0; color: #fff; font-weight: 700; cursor: pointer; overflow-wrap: break-word; }
+    button.secondary { background: #fff; color: #1261a0; border: 1px solid #1261a0; }
+    button.danger { background: #b42318; }
+    button.warning { background: #b45309; }
+    button.success { background: #157347; }
+    button:disabled { opacity: .65; cursor: wait; }
+    .error { color: #b42318; font-weight: 700; overflow-wrap: break-word; }
+    .success-text { color: #157347; font-weight: 700; }
+    .dashboard { width: 100%; max-width: 1120px; margin: 0 auto; }
+    .dashboard-header { display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+    .dashboard-header h1 { margin-bottom: 0; }
+    .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .stat { padding: 14px; background: #fff; border-radius: 12px; border: 1px solid #dce4ec; min-width: 0; }
+    .stat strong { display: block; font-size: 1.45rem; overflow-wrap: break-word; }
+    .stat span { color: #52606d; font-size: 13px; }
+    .controls { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 16px; }
+    .applications { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .application-card { width: 100%; max-width: 100%; padding: 16px; background: #fff; border: 1px solid #dce4ec; border-radius: 14px; cursor: pointer; overflow-wrap: break-word; }
+    .application-card:hover { border-color: #1261a0; }
+    .card-top { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+    .photo-thumb { width: 76px; height: 76px; flex: 0 0 auto; object-fit: cover; border-radius: 10px; background: #eef2f5; }
+    .card-name { min-width: 0; flex: 1; }
+    .card-name h2 { margin-bottom: 4px; font-size: 1.1rem; }
+    .card-meta { display: grid; gap: 5px; margin-top: 12px; min-width: 0; }
+    .card-meta div { min-width: 0; overflow-wrap: break-word; }
+    .status-badge { display: inline-block; width: auto; padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 800; }
+    .status-pending { background: #fff1bf; color: #805b00; }
+    .status-processing { background: #dbeafe; color: #075ea8; }
+    .status-approved { background: #d9f5e6; color: #13643b; }
+    .status-denied { background: #fde2e1; color: #9f1d16; }
+    .status-more-info { background: #ffead5; color: #9a4e00; }
+    .empty { padding: 24px 16px; text-align: center; color: #52606d; }
+    dialog { width: calc(100% - 32px); max-width: 760px; max-height: calc(100vh - 32px); padding: 0; border: 0; border-radius: 14px; overflow: auto; }
+    dialog::backdrop { background: rgba(23,33,43,.65); }
+    .dialog-content { padding: 16px; }
+    .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .dialog-header h2 { margin: 0; }
+    .close-button { width: auto; padding: 8px 12px; }
+    .big-photo { display: block; width: 100%; max-width: 100%; max-height: 420px; object-fit: contain; border-radius: 12px; background: #eef2f5; }
+    .detail-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin: 16px 0; }
+    .detail-item { min-width: 0; padding: 12px; background: #f7f9fc; border-radius: 9px; overflow-wrap: break-word; }
+    .detail-item strong { display: block; margin-bottom: 4px; }
+    .action-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 16px; }
+    .reason-panel { margin-top: 16px; padding: 14px; border: 1px solid #dce4ec; border-radius: 10px; }
+    .reason-panel[hidden] { display: none; }
+    .reason-panel .field { margin-top: 12px; }
+    @media (min-width: 620px) {
+      main { padding: 28px 16px; }
+      .dashboard-header { flex-direction: row; align-items: center; justify-content: space-between; }
+      .dashboard-header button { width: auto; }
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .controls { grid-template-columns: 1fr 220px; }
+      .applications { grid-template-columns: repeat(2, 1fr); }
+      .detail-grid { grid-template-columns: 1fr 1fr; }
+      .action-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 960px) {
+      .stats { grid-template-columns: repeat(6, 1fr); }
+      .applications { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section id="login-view" class="card login-card">
+      <h1>Admin Login</h1>
+      <form id="login-form">
+        <label class="field">Email
+          <input id="login-email" type="email" required autocomplete="username">
+        </label>
+        <label class="field">Password
+          <input id="login-password" type="password" required autocomplete="current-password">
+        </label>
+        <button type="submit">Log In</button>
+      </form>
+      <p id="login-error" class="error" role="alert"></p>
+    </section>
+
+    <section id="dashboard-view" class="dashboard" hidden>
+      <header class="dashboard-header">
+        <h1>National ID Admin Dashboard</h1>
+        <button id="logout-button" class="secondary" type="button">Logout</button>
+      </header>
+      <div id="stats" class="stats"></div>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search name, phone, tracking number, or district" aria-label="Search applications">
+        <select id="status-filter" aria-label="Filter applications">
+          <option value="All">All</option>
+          <option value="Pending">Pending</option>
+          <option value="Processing">Processing</option>
+          <option value="Approved">Approved</option>
+          <option value="Denied">Denied</option>
+          <option value="More Information Needed">More Information Needed</option>
+        </select>
+      </div>
+      <p id="dashboard-error" class="error" role="alert"></p>
+      <div id="applications" class="applications"></div>
+    </section>
+  </main>
+
+  <dialog id="details-dialog">
+    <div class="dialog-content">
+      <div class="dialog-header">
+        <h2>Application Details</h2>
+        <button id="close-dialog" class="secondary close-button" type="button">Close</button>
+      </div>
+      <div id="detail-content"></div>
+      <div class="action-grid">
+        <button id="processing-button" type="button">Start Processing</button>
+        <button id="approve-button" class="success" type="button">Approve</button>
+        <button id="deny-button" class="danger" type="button">Deny / Reject</button>
+        <button id="more-info-button" class="warning" type="button">Request More Information</button>
+      </div>
+      <div id="reason-panel" class="reason-panel" hidden>
+        <h3 id="reason-title">Select a reason</h3>
+        <label class="field">Reason *
+          <select id="reason-select">
+            <option value="">-- Select Reason --</option>
+          </select>
+        </label>
+        <label id="message-field" class="field" hidden>Type message to citizen *
+          <textarea id="custom-message" maxlength="500"></textarea>
+        </label>
+        <p id="action-error" class="error" role="alert"></p>
+        <button id="submit-action" type="button">Save Action</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="./admin.js?v=20261224"></script>
+</body>
+</html>

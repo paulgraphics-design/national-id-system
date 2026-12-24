@@ -662,16 +662,37 @@ function formatRegisteredDate(value) {
   return date.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
 
-function statusDetails(status) {
+function statusDetails(status, reason, message, residenceDistrict) {
   const normalized = status.trim().toUpperCase();
   if (normalized === "PENDING") {
     return { className: "status-pending", message: "Your registration is Pending - waiting for review" };
   }
   if (normalized === "PROCESSING") {
-    return { className: "status-processing", message: "Your registration is Processing - your details are being verified" };
+    return {
+      className: "status-processing",
+      message: message || "Your application is now being processed by an officer. Please wait."
+    };
   }
   if (normalized === "APPROVED" || normalized === "READY FOR COLLECTION") {
-    return { className: "status-approved", message: "Your NIN is Approved - ready for collection" };
+    return {
+      className: "status-approved",
+      message: message || (residenceDistrict
+        ? `Approved. Wait for the SMS message telling you when to pick your National ID at ${residenceDistrict} District Headquarters.`
+        : "Approved. Wait for the message telling you when to pick it at your district headquarters.")
+    };
+  }
+  if (normalized === "DENIED" || normalized === "REJECTED") {
+    const reasonText = reason ? `Denied: ${reason}.` : "Denied.";
+    return {
+      className: "status-denied",
+      message: message ? `${reasonText} ${message}` : reasonText
+    };
+  }
+  if (normalized === "MORE INFORMATION NEEDED" || normalized === "MORE INFO") {
+    return {
+      className: "status-more-info",
+      message: `More Information Needed: ${message || reason || "Please provide the requested information."}`
+    };
   }
   return { className: "status-processing", message: normalized };
 }
@@ -686,15 +707,15 @@ trackingForm.addEventListener("submit", async (event) => {
   checkButton.disabled = true;
 
   try {
-    const response = await fetch(
-      `${SUPABASE_URL}/rest/v1/registrations?select=surname,other_names,tracking_code,created_at,status&tracking_code=eq.${encodeURIComponent(trackingCode)}&limit=1`,
-      {
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`
-        }
-      }
-    );
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/lookup_registration`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ p_tracking_code: trackingCode })
+    });
     if (!response.ok) throw new Error(`Lookup failed (${response.status})`);
     const registrations = await response.json();
     if (!registrations.length) {
@@ -704,7 +725,12 @@ trackingForm.addEventListener("submit", async (event) => {
     }
 
     const registration = registrations[0];
-    const details = statusDetails(registration.status || "PENDING");
+    const details = statusDetails(
+      registration.status || "PENDING",
+      registration.admin_reason,
+      registration.admin_message,
+      registration.residence_district
+    );
     trackingResult.innerHTML = `
       <dl class="track-details">
         <div><dt>Name</dt><dd>${escapeHtml(`${registration.surname} ${registration.other_names}`)}</dd></div>
@@ -767,7 +793,7 @@ form.addEventListener("submit", async (event) => {
       physical_address: values.physical_address.trim(),
       photo_url: uploaded.url,
       tracking_code: trackingCode,
-      status: "PENDING"
+      status: "Pending"
     });
     showStatus(`Registration successful! Your Tracking Code is: ${trackingCode} - Save this code to track your registration`, "success");
     form.reset();
